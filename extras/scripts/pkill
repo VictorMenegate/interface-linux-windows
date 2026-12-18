@@ -1,0 +1,6 @@
+#!/bin/sh
+# "pkill -i Hyprland" é como o tema encerra a sessão: no Windows, sair da conta.
+for a in "$@"; do
+    case "$a" in [Hh]yprland) exec shutdown.exe /l ;; esac
+done
+exec "$(dirname "$0")/busybox.exe" pkill "$@"

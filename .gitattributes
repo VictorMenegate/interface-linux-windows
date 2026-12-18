@@ -1,0 +1,3 @@
+# Tudo guardado byte a byte: há arquivos que PRECISAM de CRLF (os .cmd e o LEIA-ME.txt do instalador)
+# e outros que precisam de LF (os scripts que o busybox roda no Windows).
+* -text

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Os comandos de sessão que a shell manda ao logind, feitos pelo Windows.
+case "$1" in
+    lock-session)      exec rundll32.exe user32.dll,LockWorkStation ;;
+    terminate-session|terminate-user|kill-session) exec shutdown.exe /l ;;
+    poweroff|reboot|suspend|hibernate) exec "$(dirname "$0")/sh.exe" "$(dirname "$0")/systemctl" "$@" ;;
+    *) echo "loginctl (porte Windows): sem equivalente para: $*" >&2; exit 1 ;;
+esac

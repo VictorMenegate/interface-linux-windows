@@ -1,0 +1,12 @@
+#!/bin/sh
+# qs = quickshell. No Linux a shell é achada pelo nome em ~/.config/quickshell ("-c ii"); no
+# Windows ela roda de uma pasta ao lado do executável, então "-c nome" vira "-p pasta".
+base=$(cd "$(dirname "$0")/.." && pwd)
+anterior=
+for a in "$@"; do
+    shift
+    if [ "$anterior" = "-c" ]; then set -- "$@" -p "$base/$a"; anterior=; continue; fi
+    if [ "$a" = "-c" ]; then anterior=-c; continue; fi
+    set -- "$@" "$a"
+done
+exec "$base/quickshell.exe" "$@"

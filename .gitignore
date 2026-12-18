@@ -1,0 +1,15 @@
+# Gerados: compilação, pacote e zips (o zip do pacote passa de 100 MB e vai como "release").
+/build/
+/pacote/
+/atualiza/
+/falta/
+*.zip
+*.log
+# O Qt5Compat compilado à parte no Fedora (ver deps/LEIA-ME.md).
+/deps/qt5compat/
+# O motor (Quickshell com o porte) mora no ramo "quickshell" deste mesmo repositório.
+/quickshell/
+/porte-windows.patch
+__pycache__/
+# Papel de parede do notebook: arte de terceiros, fica só na máquina.
+/entrada/papel-de-parede.jpg

@@ -1,0 +1,64 @@
+﻿Interface Linux no Windows (a shell do end-4 portada para Windows)
+=================================================================
+
+INSTALAR
+  1. Extraia o zip inteiro numa pasta qualquer.
+  2. Dê dois cliques em Instalar.cmd.
+     Não pede administrador. Se faltar o komorebi, ele é baixado pelo winget (precisa de internet).
+  A interface liga no fim da instalação e passa a ligar sozinha no login.
+  O Windows pede permissão de administrador uma vez, para duas coisas:
+   - o serviço "InterfaceLinux", que liga a interface no instante do login (pela pasta Inicializar
+     o Windows só a chamaria bem depois). Ele fica em Arquivos de Programas e só faz isso;
+   - o mod do Windhawk que arredonda os cantos das janelas (ver abaixo).
+
+DESLIGAR E LIGAR
+  Ctrl+Alt+Backspace   desliga na hora e devolve o Windows normal (a saída de emergência)
+  Menu Iniciar ou busca da interface: "Desligar a interface" e "Ligar a interface"
+  Na pasta de instalação: desligar.exe e vigia.exe
+
+SE ALGO DER ERRADO
+  Se a interface cair, a barra de tarefas do Windows volta sozinha e a interface religa.
+  Se cair 3 vezes em um minuto, ela desiste e avisa numa janela.
+  Registro: %LOCALAPPDATA%\quickshell\registro.txt (o da vez anterior: registro-anterior.txt)
+
+DESINSTALAR
+  Desinstalar.cmd, na pasta de instalação (%LOCALAPPDATA%\Programs\InterfaceLinux).
+  Tira os atalhos e o serviço, devolve o papel de parede e apaga a pasta. O komorebi e o
+  Windhawk ficam.
+
+OPÇÕES DO INSTALADOR (pela linha de comando)
+  Instalar.cmd -SemPapelDeParede        não troca o papel de parede
+  Instalar.cmd -SemIniciarComWindows    não liga sozinha com o Windows
+  Instalar.cmd -SemLigar                instala e não liga agora
+  Instalar.cmd -RefazerConfiguracao     regrava a configuração do tema
+  Instalar.cmd -Destino D:\pasta        instala em outra pasta
+
+CANTOS ARREDONDADOS (WINDHAWK)
+  O instalador põe o Windhawk e o mod "Custom Window Corner Radius", que faz o próprio Windows
+  arredondar as janelas no raio do tema. Se o Windhawk ainda não estiver instalado, o Windows
+  pede permissão mais uma vez, para instalá-lo.
+  O Windhawk fica configurado para agir SÓ no dwm.exe (lista de exclusão "*"): ele não entra em
+  jogo nem em outro programa. Para usar outros mods dele, tire o "*" em Configurações >
+  Configurações avançadas > Lista de exclusão de processos.
+  Sem o Windhawk (Instalar.cmd -SemWindhawk), a própria interface desenha os cantos, com
+  acabamento pior.
+
+ÁREAS DE TRABALHO
+  Super+1..0 troca de área; Super+Alt+1..0 manda a janela para a área. Na visão geral (Super),
+  arrastar uma miniatura para outra área move a janela.
+  A troca tem uma animação (a área antiga desliza para fora). Para mudar a duração ou desligar,
+  edite "animacao_area_ms" em ii\windows\aparencia.json, na pasta de instalação (0 desliga).
+
+VIDRO (DESFOQUE) DOS PAINÉIS
+  Sem placa de vídeo com aceleração (máquina virtual, por exemplo) o desfoque dos painéis fica
+  desligado sozinho: desenhá-lo no processador deixa tudo lento. Para forçar, troque "vidro" em
+  ii\windows\aparencia.json para "sempre" (ou "nunca") e religue a interface.
+
+LIMITES CONHECIDOS
+  Bandeja: ícone de programa que já estava aberto antes da interface e não se registra de novo
+  (a Segurança do Windows é um) aparece, mas não responde ao clique até o programa reiniciar.
+  Notificações continuam sendo as do Windows. O menu dos ícones é o do próprio programa.
+  Ctrl+Alt+Delete é do Windows; a tela de sessão do tema abre pelo botão da lateral direita.
+
+O QUE AINDA NÃO FOI TESTADO (só rodou numa máquina virtual, sem placa de vídeo)
+  Wi-Fi, Bluetooth (vazio), mais de um monitor, jogos e anti-cheat.

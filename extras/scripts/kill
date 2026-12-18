@@ -1,0 +1,9 @@
+#!/bin/sh
+# O tema só chama "kill <pid>" num lugar: antes de desligar, reiniciar ou sair, um para cada janela
+# aberta. No Linux isso é um pedido educado para o programa fechar. Aqui o kill do busybox mataria
+# o programa à força, sem salvar nada, e o próprio Windows já fecha os programas ao desligar,
+# perguntando se é para salvar. Por isso, com um número de processo só, não faz nada.
+case "$#:$1" in
+    1:[0-9]*) exit 0 ;;
+esac
+exec "$(dirname "$0")/busybox.exe" kill "$@"

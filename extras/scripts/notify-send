@@ -1,0 +1,3 @@
+#!/bin/sh
+# Notificações da shell: sem servidor de notificações no porte Windows por enquanto. Não faz nada.
+exit 0

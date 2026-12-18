@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>Faixa de teste do porte</title><body><audio src="file:///C:/Windows/Media/Alarm05.wav" autoplay loop controls></audio><canvas id="c" width="256" height="256" hidden></canvas><script>
+// Capa de teste desenhada na hora (laranja com um círculo), para conferir a capa na shell.
+const c = document.getElementById("c"), g = c.getContext("2d");
+g.fillStyle = "#e8590c"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#fff3bf"; g.beginPath(); g.arc(128, 128, 80, 0, 7); g.fill();
+const capa = c.toDataURL("image/png");
+function meta() {
+  navigator.mediaSession.metadata = new MediaMetadata({title: "Faixa de teste do porte", artist: "Artista de teste", album: "Disco de teste", artwork: [{src: capa, sizes: "256x256", type: "image/png"}]});
+  const a = document.querySelector("audio");
+  if (a.duration > 0) navigator.mediaSession.setPositionState({duration: a.duration, position: a.currentTime, playbackRate: 1});
+}
+meta(); setInterval(meta, 2000);
+</script>

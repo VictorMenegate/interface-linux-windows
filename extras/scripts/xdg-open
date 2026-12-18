@@ -1,0 +1,3 @@
+#!/bin/sh
+# Abre um arquivo, pasta ou endereço com o programa padrão do Windows.
+exec cmd.exe /c start "" "$@"
