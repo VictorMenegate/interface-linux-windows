@@ -1,4 +1,5 @@
 #include "qsintercept.hpp"
+#include <qsystemdetection.h>
 #include <cstring>
 
 #include <qdir.h>
@@ -24,6 +25,15 @@ QUrl QsUrlInterceptor::intercept(
     QQmlAbstractUrlInterceptor::DataType type
 ) {
 	auto url = originalUrl;
+
+#ifdef Q_OS_WIN
+	// "C:/pasta/arquivo.png" passado como endereço: o Qt lê "C" como protocolo. Configurações
+	// escritas para Linux passam caminhos crus (lá começam com "/" e funcionam).
+	if (url.scheme().size() == 1) {
+		url = QUrl::fromLocalFile(originalUrl.toString());
+		qCDebug(logQsIntercept) << "Rewrote Windows path" << originalUrl << "to" << url;
+	}
+#endif
 
 	if (url.scheme() == "root") {
 		url.setScheme("qs");

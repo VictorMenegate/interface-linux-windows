@@ -1,3 +1,9 @@
+#include <qdir.h>
+#include <qfileinfo.h>
+#include <qsystemdetection.h>
+#ifdef Q_OS_WIN
+#include "winplatform.hpp"
+#endif
 #include "iconimageprovider.hpp"
 #include <algorithm>
 
@@ -30,7 +36,20 @@ IconImageProvider::requestPixmap(const QString& id, QSize* size, const QSize& re
 		}
 	}
 
+#ifdef Q_OS_WIN
+	// No Windows não há tema de ícones: vale um PNG com o nome do ícone na pasta do porte (os dos
+	// programas do menu Iniciar e os das janelas abertas), ou o próprio caminho de um arquivo.
+	auto icon = QIcon();
+	if (QFileInfo(iconName).isAbsolute() && QFileInfo::exists(iconName)) {
+		icon = QIcon(iconName);
+	} else {
+		auto png = QDir(qs::win::iconsDir()).filePath(iconName.toLower() + ".png");
+		if (QFileInfo::exists(png)) icon = QIcon(png);
+	}
+	if (icon.isNull()) icon = QIcon::fromTheme(iconName);
+#else
 	auto icon = QIcon::fromTheme(iconName);
+#endif
 	if (icon.isNull() && !fallbackName.isEmpty()) icon = QIcon::fromTheme(fallbackName);
 	if (icon.isNull() && !path.isEmpty()) icon = QPixmap(path);
 

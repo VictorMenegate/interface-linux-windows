@@ -1,3 +1,7 @@
+#include <qsystemdetection.h>
+#ifdef Q_OS_WIN
+#include "winplatform.hpp"
+#endif
 #include "qmlglobal.hpp"
 #include <utility>
 
@@ -5,6 +9,7 @@
 #include <qcontainerfwd.h>
 #include <qcoreapplication.h>
 #include <qdir.h>
+#include <qfileinfo.h>
 #include <qguiapplication.h>
 #include <qicon.h>
 #include <qjsengine.h>
@@ -307,10 +312,14 @@ void QuickshellGlobal::execDetached(const qs::io::process::ProcessContext& conte
 		return;
 	}
 
-	const auto& cmd = context.command.first();
+	auto cmd = context.command.first();
 	auto args = context.command.sliced(1);
 
 	QProcess process;
+#ifdef Q_OS_WIN
+	qs::win::resolveCommand(cmd, args);
+	qs::win::hideConsole(process);
+#endif
 	qs::io::process::setupProcessEnvironment(&process, context.clearEnvironment, context.environment);
 
 	if (!context.workingDirectory.isEmpty()) {
@@ -335,7 +344,13 @@ QString QuickshellGlobal::iconPath(const QString& icon) {
 }
 
 QString QuickshellGlobal::iconPath(const QString& icon, bool check) {
+#ifdef Q_OS_WIN
+	// No Windows não há tema de ícones: o ícone "existe" se há um PNG com esse nome na pasta de
+	// ícones do porte (os dos programas do menu Iniciar e das janelas abertas).
+	if (check && !QFileInfo::exists(QDir(qs::win::iconsDir()).filePath(icon + ".png"))) return "";
+#else
 	if (check && QIcon::fromTheme(icon).isNull()) return "";
+#endif
 	return IconImageProvider::requestString(icon);
 }
 

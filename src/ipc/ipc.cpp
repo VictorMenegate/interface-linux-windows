@@ -13,14 +13,25 @@
 #include "../core/generation.hpp"
 #include "../core/logcat.hpp"
 #include "../core/paths.hpp"
+#include <qsystemdetection.h>
+#ifdef Q_OS_WIN
+#include "../core/winplatform.hpp"
+#endif
+#include <qtimer.h>
 #include "ipccommand.hpp"
 
 namespace qs::ipc {
 
 QS_LOGGING_CATEGORY(logIpc, "quickshell.ipc", QtWarningMsg);
 
-IpcServer::IpcServer(const QString& path) {
+IpcServer::IpcServer(const QString& socketPath) {
 	QObject::connect(&this->server, &QLocalServer::newConnection, this, &IpcServer::onNewConnection);
+
+#ifdef Q_OS_WIN
+	auto path = qs::win::pipeName(socketPath);
+#else
+	const auto& path = socketPath;
+#endif
 
 	QLocalServer::removeServer(path);
 
@@ -72,7 +83,15 @@ void IpcServerConnection::onReadyRead() {
 	this->stream.startTransaction();
 	IpcCommand command;
 	this->stream >> command;
-	if (!this->stream.commitTransaction()) return;
+	if (!this->stream.commitTransaction()) {
+#ifdef Q_OS_WIN
+		// No Windows o pedido chega em pedaços (5 bytes, depois o resto). Sem desfazer também a
+		// transação de fora, os bytes já lidos ficam consumidos e o estado de erro fica preso: o
+		// comando nunca mais é lido e o cliente espera para sempre. No Linux o pedido chega inteiro.
+		this->stream.rollbackTransaction();
+#endif
+		return;
+	}
 
 	std::visit(
 	    [this]<typename Command>(Command& command) {
@@ -90,7 +109,15 @@ void IpcServerConnection::onReadyRead() {
 
 	// async connections reparent
 	if (dynamic_cast<IpcServer*>(this->parent()) != nullptr) {
+#ifdef Q_OS_WIN
+		// No Windows, fechar o pipe logo depois de escrever joga fora a resposta que o cliente
+		// ainda não leu (num soquete Unix ela continua lá). Quem fecha é o cliente, ao terminar de
+		// ler; onDisconnected apaga a conexão. O prazo é só para cliente que nunca fecha.
+		this->socket->flush();
+		QTimer::singleShot(30000, this, &QObject::deleteLater);
+#else
 		this->deleteLater();
+#endif
 	}
 }
 
@@ -99,7 +126,11 @@ IpcClient::IpcClient(const QString& path) {
 	QObject::connect(&this->socket, &QLocalSocket::disconnected, this, &IpcClient::disconnected);
 	QObject::connect(&this->socket, &QLocalSocket::errorOccurred, this, &IpcClient::onError);
 
+#ifdef Q_OS_WIN
+	this->socket.connectToServer(qs::win::pipeName(path));
+#else
 	this->socket.connectToServer(path);
+#endif
 	this->stream.setDevice(&this->socket);
 }
 

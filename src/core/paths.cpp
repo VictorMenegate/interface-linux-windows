@@ -17,10 +17,25 @@
 
 #include "instanceinfo.hpp"
 #include "logcat.hpp"
+#include <qsystemdetection.h>
+#ifdef Q_OS_WIN
+#include "winplatform.hpp"
+#endif
 
 namespace {
 QS_LOGGING_CATEGORY(logPaths, "quickshell.paths", QtWarningMsg);
 }
+
+namespace {
+// Atalho de pasta: symlink no Linux, junção no Windows.
+int qsLinkDir(const QDir& target, const QString& link) {
+#ifdef Q_OS_WIN
+	return qs::win::linkDir(target.absolutePath(), link) ? 0 : -1;
+#else
+	return symlinkat(target.filesystemCanonicalPath().c_str(), 0, link.toStdString().c_str());
+#endif
+}
+} // namespace
 
 QsPaths* QsPaths::instance() {
 	static auto* instance = new QsPaths(); // NOLINT
@@ -64,7 +79,11 @@ QDir* QsPaths::baseRunDir() {
 	if (this->baseRunState == DirState::Unknown) {
 		auto runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR");
 		if (runtimeDir.isEmpty()) {
+#ifdef Q_OS_WIN
+			runtimeDir = qs::win::runtimeDir();
+#else
 			runtimeDir = QString("/run/user/%1").arg(getuid());
+#endif
 			qCInfo(logPaths) << "XDG_RUNTIME_DIR was not set, defaulting to" << runtimeDir;
 		}
 
@@ -183,7 +202,7 @@ void QsPaths::linkRunDir() {
 
 			QFile::remove(shellPath);
 			auto r =
-			    symlinkat(runDir->filesystemCanonicalPath().c_str(), 0, shellPath.toStdString().c_str());
+			    qsLinkDir(*runDir, shellPath);
 
 			if (r != 0) {
 				qCCritical(logPaths).nospace()
@@ -202,7 +221,7 @@ void QsPaths::linkRunDir() {
 
 			QFile::remove(pidPath);
 			auto r =
-			    symlinkat(runDir->filesystemCanonicalPath().c_str(), 0, pidPath.toStdString().c_str());
+			    qsLinkDir(*runDir, pidPath);
 
 			if (r != 0) {
 				qCCritical(logPaths).nospace()
@@ -232,7 +251,7 @@ void QsPaths::linkPathDir() {
 
 		QFile::remove(linkPath);
 		auto r =
-		    symlinkat(runDir->filesystemCanonicalPath().c_str(), 0, linkPath.toStdString().c_str());
+		    qsLinkDir(*runDir, linkPath);
 
 		if (r != 0) {
 			qCCritical(logPaths).nospace()
@@ -361,6 +380,9 @@ void QsPaths::createLock() {
 			return;
 		}
 
+#ifdef Q_OS_WIN
+		if (!qs::win::tryLockFd(file->handle())) {
+#else
 		struct flock lock = {
 		    .l_type = F_WRLCK,
 		    .l_whence = SEEK_SET,
@@ -370,6 +392,7 @@ void QsPaths::createLock() {
 		};
 
 		if (fcntl(file->handle(), F_SETLK, &lock) != 0) { // NOLINT
+#endif
 			qCCritical(logPaths).nospace() << "Could not lock instance lock at " << path
 			                               << " with error code " << errno << ": " << qt_error_string();
 		} else {
@@ -389,6 +412,10 @@ bool QsPaths::checkLock(const QString& path, InstanceLockInfo* info, bool allowD
 	auto file = QFile(QDir(path).filePath("instance.lock"));
 	if (!file.open(QFile::ReadOnly)) return false;
 
+#ifdef Q_OS_WIN
+	auto isLocked = qs::win::isFdLocked(file.handle());
+	qint64 lockPid = -1; // o Windows não diz quem segura a trava: vem do próprio arquivo, abaixo
+#else
 	struct flock lock = {
 	    .l_type = F_WRLCK,
 	    .l_whence = SEEK_SET,
@@ -399,14 +426,18 @@ bool QsPaths::checkLock(const QString& path, InstanceLockInfo* info, bool allowD
 
 	fcntl(file.handle(), F_GETLK, &lock); // NOLINT
 	auto isLocked = lock.l_type != F_UNLCK;
+	qint64 lockPid = lock.l_pid;
+#endif
 
 	if (!isLocked && !allowDead) return false;
 
 	if (info) {
-		info->pid = isLocked ? lock.l_pid : -1;
-
 		auto stream = QDataStream(&file);
 		stream >> info->instance;
+#ifdef Q_OS_WIN
+		lockPid = info->instance.pid;
+#endif
+		info->pid = isLocked ? static_cast<pid_t>(lockPid) : -1;
 	}
 
 	return true;

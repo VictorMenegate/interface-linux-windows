@@ -509,6 +509,13 @@ int runCommand(int argc, char** argv) {
 	}
 
 	// Has to happen before extra threads are spawned.
+#ifdef Q_OS_WIN
+	// Porte Windows: não existe fork. Para rodar "solto", quem chama abre o processo sem console
+	// (wscript, tarefa agendada); aqui a opção é só ignorada.
+	if (state.misc.daemonize) {
+		qWarning() << "--daemonize is not supported on Windows yet, running in the foreground.";
+	}
+#else
 	if (state.misc.daemonize) {
 		auto closepipes = std::array<int, 2>();
 		if (pipe(closepipes.data()) == -1) {
@@ -539,6 +546,7 @@ int runCommand(int argc, char** argv) {
 			return ret;
 		}
 	}
+#endif
 
 	{
 		auto level = state.log.verbosity == 0 ? QtWarningMsg

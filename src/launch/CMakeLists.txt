@@ -1,4 +1,10 @@
-find_package(CLI11 CONFIG REQUIRED)
+if (WIN32)
+	# porte Windows: CLI11 é só cabeçalho e o sysroot do mingw não o traz.
+	add_library(CLI11::CLI11 INTERFACE IMPORTED)
+	target_include_directories(CLI11::CLI11 INTERFACE "${QS_WIN_DEPS}/include")
+else()
+	find_package(CLI11 CONFIG REQUIRED)
+endif()
 
 qt_add_library(quickshell-launch STATIC
 	parsecommand.cpp

@@ -91,7 +91,11 @@ void exitDaemon(int code) {
 
 	close(DAEMON_PIPE);
 
+#ifdef Q_OS_WIN
+	auto fd = open("NUL", O_RDWR);
+#else
 	auto fd = open("/dev/null", O_RDWR);
+#endif
 	if (fd == -1) {
 		qCritical().nospace() << "Failed to open /dev/null for daemon stdio" << errno << ": "
 		                      << qt_error_string();

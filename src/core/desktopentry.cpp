@@ -1,3 +1,7 @@
+#include <qsystemdetection.h>
+#ifdef Q_OS_WIN
+#include "winplatform.hpp"
+#endif
 #include "desktopentry.hpp"
 #include <algorithm>
 #include <utility>
@@ -483,6 +487,13 @@ void DesktopEntryManager::handleFileChanges() {
 const QStringList& DesktopEntryManager::desktopPaths() {
 	static const auto paths = []() {
 		auto dataPaths = QStringList();
+
+#ifdef Q_OS_WIN
+		// No Windows não há pastas XDG: os programas são os do menu Iniciar, que o porte exporta
+		// como arquivos .desktop (src/win/apps.cpp).
+		dataPaths.append(qs::win::applicationsDir());
+		return dataPaths;
+#endif
 
 		auto dataHome = qEnvironmentVariable("XDG_DATA_HOME");
 		if (dataHome.isEmpty() && qEnvironmentVariableIsSet("HOME"))

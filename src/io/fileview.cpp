@@ -21,6 +21,10 @@
 #include <qtypes.h>
 
 #include "../core/logcat.hpp"
+#include <qsystemdetection.h>
+#ifdef Q_OS_WIN
+#include "../core/winplatform.hpp"
+#endif
 #include "../core/util.hpp"
 
 namespace qs::io {
@@ -109,7 +113,14 @@ void FileViewReader::read(
 ) {
 	qCDebug(logFileView) << "Reader started for" << state.path;
 
-	auto info = QFileInfo(state.path);
+#ifdef Q_OS_WIN
+	// state.path continua sendo o caminho que a configuração pediu; só a leitura é desviada.
+	auto realPath = qs::win::mapPath(state.path);
+#else
+	const auto& realPath = state.path;
+#endif
+
+	auto info = QFileInfo(realPath);
 	state.exists = info.exists();
 
 	if (!state.exists) {
@@ -139,7 +150,7 @@ void FileViewReader::read(
 
 	if (shouldCancel.loadAcquire()) return;
 
-	auto file = QFile(state.path);
+	auto file = QFile(realPath);
 
 	if (!file.open(QFile::ReadOnly)) {
 		qmlWarning(view) << "Read of " << state.path << " failed: Unknown failure when opening file.";
@@ -464,6 +475,11 @@ QString FileView::path() const { return this->state.path; }
 
 void FileView::setPath(const QString& path) {
 	auto p = path.startsWith("file://") ? path.sliced(7) : path;
+#ifdef Q_OS_WIN
+	// "file:///C:/pasta" vira "/C:/pasta" acima; "/tmp/..." vai para a pasta temporária.
+	// ("/proc/..." fica como está: é resolvido a cada leitura.)
+	if (!p.startsWith("/proc/") && p != "/etc/os-release") p = qs::win::mapPath(p);
+#endif
 	if (p == this->targetPath) return;
 
 	if (this->liveWriter()) {

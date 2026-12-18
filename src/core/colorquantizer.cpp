@@ -44,7 +44,16 @@ void ColorQuantizerOperation::quantizeImage(const QAtomicInteger<bool>& shouldCa
 
 	this->colors.clear();
 
+#ifdef Q_OS_WIN
+	// No Windows a shell passa caminhos como "C:/pasta/arquivo", que viram um endereço de esquema
+	// "c": toLocalFile() devolveria vazio.
+	auto localPath = this->source.scheme().size() == 1
+	    ? this->source.scheme() + ':' + this->source.path()
+	    : this->source.toLocalFile();
+	auto image = QImage(localPath);
+#else
 	auto image = QImage(this->source.toLocalFile());
+#endif
 
 	if (this->imageRect.isValid()) {
 		image = image.copy(this->imageRect);

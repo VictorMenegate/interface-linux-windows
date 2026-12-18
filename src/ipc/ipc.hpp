@@ -1,5 +1,6 @@
 #pragma once
 
+#include <qsystemdetection.h>
 #include <cmath>
 #include <functional>
 #include <limits>
@@ -189,15 +190,38 @@ public:
 	void sendMessage(const T& message) {
 		this->stream << message;
 		this->socket.flush();
+#ifdef Q_OS_WIN
+		// No Windows a escrita no pipe é assíncrona e este processo não tem laço de eventos
+		// rodando: sem esperar aqui, o pedido nunca sai e a resposta nunca chega.
+		this->socket.waitForBytesWritten(3000);
+#endif
 	}
 
 	template <typename T>
 	bool waitForResponse(T& slot) {
-		while (this->socket.waitForReadyRead(-1)) {
+		// Tenta ler antes de esperar e de novo depois que a espera falha: no Windows a resposta pode
+		// já estar no buffer quando o servidor fecha o pipe, e aí waitForReadyRead devolve falso.
+		for (;;) {
 			this->stream.startTransaction();
 			this->stream >> slot;
-			if (!this->stream.commitTransaction()) continue;
-			return true;
+			if (this->stream.commitTransaction()) return true;
+
+#ifdef Q_OS_WIN
+			// Espera em fatias: se o aviso de pipe fechado se perder, a espera sem prazo nunca
+			// volta e o comando fica pendurado.
+			if (this->socket.waitForReadyRead(500)) continue;
+			this->stream.startTransaction();
+			this->stream >> slot;
+			if (this->stream.commitTransaction()) return true;
+			if (this->socket.state() != QLocalSocket::ConnectedState) break;
+#else
+			if (!this->socket.waitForReadyRead(-1)) {
+				this->stream.startTransaction();
+				this->stream >> slot;
+				if (this->stream.commitTransaction()) return true;
+				break;
+			}
+#endif
 		}
 
 		qCCritical(logIpc) << "Error occurred while waiting for response.";

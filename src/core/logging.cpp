@@ -27,9 +27,13 @@
 #include <qthread.h>
 #include <qtmetamacros.h>
 #include <qtypes.h>
+#ifdef __linux__
 #include <sys/mman.h>
+#endif
+#ifdef __linux__
 #ifdef __linux__
 #include <sys/sendfile.h>
+#endif
 #include <sys/types.h>
 #endif
 #ifdef __FreeBSD__
@@ -38,6 +42,10 @@
 
 #include "instanceinfo.hpp"
 #include "logcat.hpp"
+#include <qsystemdetection.h>
+#ifdef Q_OS_WIN
+#include "winplatform.hpp"
+#endif
 #include "logging_p.hpp"
 #include "logging_qtprivate.cpp" // NOLINT
 #include "paths.hpp"
@@ -375,14 +383,22 @@ CategoryFilter LogManager::getFilter(QLatin1StringView category) {
 }
 
 void ThreadLogging::init() {
+#ifdef Q_OS_WIN
+	auto logMfd = qs::win::tempFd();
+#else
 	auto logMfd = memfd_create("quickshell:logs", 0);
+#endif
 
 	if (logMfd == -1) {
 		qCCritical(logLogging) << "Failed to create memfd for initial log storage"
 		                       << qt_error_string(-1);
 	}
 
+#ifdef Q_OS_WIN
+	auto dlogMfd = qs::win::tempFd();
+#else
 	auto dlogMfd = memfd_create("quickshell:detailedlogs", 0);
+#endif
 
 	if (dlogMfd == -1) {
 		qCCritical(logLogging) << "Failed to create memfd for initial detailed log storage"
@@ -470,6 +486,9 @@ void ThreadLogging::initFs() {
 		delete detailedFile;
 		detailedFile = nullptr;
 	} else {
+#ifdef Q_OS_WIN
+		if (!qs::win::tryLockFd(detailedFile->handle())) {
+#else
 		struct flock lock = {
 		    .l_type = F_WRLCK,
 		    .l_whence = SEEK_SET,
@@ -479,6 +498,7 @@ void ThreadLogging::initFs() {
 		};
 
 		if (fcntl(detailedFile->handle(), F_SETLK, &lock) != 0) { // NOLINT
+#endif
 			qCWarning(logLogging) << "Unable to set lock marker on detailed log file. --follow from "
 			                         "other instances will not work.";
 		}
@@ -974,6 +994,9 @@ bool LogReader::continueReading() {
 }
 
 void LogFollower::FcntlWaitThread::run() {
+#ifdef Q_OS_WIN
+	auto r = qs::win::waitFdUnlocked(this->follower->reader->file->handle()) ? 0 : -1;
+#else
 	struct flock lock = {
 	    .l_type = F_RDLCK, // won't block other read locks when we take it
 	    .l_whence = SEEK_SET,
@@ -983,6 +1006,7 @@ void LogFollower::FcntlWaitThread::run() {
 	};
 
 	auto r = fcntl(this->follower->reader->file->handle(), F_SETLKW, &lock); // NOLINT
+#endif
 
 	if (r != 0) {
 		qCWarning(logLogging).nospace()

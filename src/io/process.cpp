@@ -14,6 +14,12 @@
 #include <qvariant.h>
 
 #include "../core/generation.hpp"
+#ifdef Q_OS_WIN
+#include "../core/winplatform.hpp"
+#endif
+#ifdef Q_OS_WIN
+constexpr qint32 SIGKILL_COMPAT = 9;
+#endif
 #include "../core/qmlglobal.hpp"
 #include "../core/reload.hpp"
 #include "datastream.hpp"
@@ -184,7 +190,7 @@ void Process::startProcessIfReady() {
 
 	this->targetRunning = false;
 
-	auto& cmd = this->mCommand.first();
+	auto cmd = this->mCommand.first(); // cópia: no Windows o comando pode ser trocado por "sh script"
 	if (cmd.startsWith("file://")) {
 		cmd = cmd.sliced(7);
 	} else if (cmd.startsWith("root://")) {
@@ -213,6 +219,10 @@ void Process::startProcessIfReady() {
 	if (!this->mStdinEnabled) this->process->closeWriteChannel();
 
 	this->setupEnvironment(this->process);
+#ifdef Q_OS_WIN
+	qs::win::resolveCommand(cmd, args);
+	qs::win::hideConsole(*this->process);
+#endif
 	this->process->start(cmd, args);
 }
 
@@ -241,10 +251,14 @@ void Process::startDetached() {
 		return;
 	}
 
-	auto& cmd = this->mCommand.first();
+	auto cmd = this->mCommand.first();
 	auto args = this->mCommand.sliced(1);
 
 	QProcess process;
+#ifdef Q_OS_WIN
+	qs::win::resolveCommand(cmd, args);
+	qs::win::hideConsole(process);
+#endif
 
 	this->setupEnvironment(&process);
 	process.setProgram(cmd);
@@ -312,7 +326,14 @@ void Process::onStderrReadyRead() {
 
 void Process::signal(qint32 signal) {
 	if (this->process == nullptr) return;
+#ifdef Q_OS_WIN
+	// O Windows não tem sinais: os de término viram terminate/kill, o resto é ignorado.
+	if (signal == SIGKILL_COMPAT) this->process->kill();
+	else if (signal == SIGTERM || signal == SIGINT) this->process->terminate();
+	else qmlWarning(this) << "Process.signal(" << signal << ") has no equivalent on Windows.";
+#else
 	kill(static_cast<qint32>(this->process->processId()), signal); // NOLINT
+#endif
 }
 
 void Process::write(const QString& data) {

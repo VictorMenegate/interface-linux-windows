@@ -13,6 +13,10 @@
 #include <qtenvironmentvariables.h>
 
 #include "logcat.hpp"
+#include <qsystemdetection.h>
+#ifdef Q_OS_WIN
+#include "winplatform.hpp"
+#endif
 #include "paths.hpp"
 #include "scan.hpp"
 
@@ -54,6 +58,16 @@ bool QmlToolingSupport::lockTooling() {
 		return false;
 	}
 
+#ifdef Q_OS_WIN
+	if (qs::win::tryLockFd(file->handle())) {
+		qCInfo(logTooling) << "Acquired tooling support lock";
+		QmlToolingSupport::toolingLock = file;
+		return true;
+	} else {
+		qCInfo(logTooling) << "Tooling support locked by another instance";
+		return false;
+	}
+#else
 	struct flock lock = {
 	    .l_type = F_WRLCK,
 	    .l_whence = SEEK_SET, // NOLINT (fcntl.h??)
@@ -74,6 +88,7 @@ bool QmlToolingSupport::lockTooling() {
 		                                 << " with error code " << errno << ": " << qt_error_string();
 		return false;
 	}
+#endif
 }
 
 QString QmlToolingSupport::getQmllsConfig() {
